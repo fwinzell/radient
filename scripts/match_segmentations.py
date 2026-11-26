@@ -71,8 +71,8 @@ def main():
     Real example:
         python3 scripts/match_segmentations.py \
             --worklist /data/pathology/projects/filip/cohorts/radient_worklists/tcga_kirc.csv \
-            --metadata /data/pa_cpgarchive/projects/multimodal_baseline/kidney/datasets/TCGA-KIRC/radiology/metadata.csv \
-            --seg_dir /data/pa_cpgarchive/projects/multimodal_baseline/kidney/datasets/TCGA-KIRC/radiology/onco_segmentations
+            --metadata /data/pa_cpgarchive/projects/multimodal_baseline/kidney/datasets/tcga_kirc/radiology/_supporting/metadata.csv \
+            --seg_dir /data/pa_cpgarchive/projects/multimodal_baseline/kidney/datasets/tcga_kirc/radiology/_supporting/onco_segmentations
     """
     parser = argparse.ArgumentParser(
         description="Match segmentations to a worklist using the metadata file."

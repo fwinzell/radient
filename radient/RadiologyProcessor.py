@@ -231,15 +231,16 @@ class RadiologyProcessor:
         dataset_options = {**self.dataset_config, **(dataset_overrides or {})}
         dataset_options.pop("modality", None)
         dataset_type = dataset_options.pop("dataset_type", "volume")
-        kidney_dataset = dataset_type == "kidney" or self.dataset_class is KidneyFeatureDataset
-        if self.dataset_class is not None and not kidney_dataset:
+        lateral_dataset = dataset_type in {"kidney", "lateral"} or self.dataset_class is KidneyFeatureDataset
+        self._lateral_dataset = lateral_dataset
+        if self.dataset_class is not None and self.dataset_class is not KidneyFeatureDataset:
             self.dataset = self.dataset_class(
                 file_obj=self.file_obj,
                 **dataset_options,
             )
             collate_fn = self.custom_collate_fn
             self._active_processor = preprocessor
-        elif kidney_dataset:
+        elif dataset_type == "kidney" or self.dataset_class is KidneyFeatureDataset:
             self.dataset = KidneyFeatureDataset(
                 file_obj=self.file_obj,
                 modality=modality,
@@ -260,7 +261,7 @@ class RadiologyProcessor:
             collate_fn = self._feature_collate
             self._active_processor = None
         else:
-            raise ValueError("dataset_type must be 'volume' or 'kidney'")
+            raise ValueError("dataset_type must be 'volume', 'kidney', or 'lateral' with a custom dataset_class")
 
         self.dataloader = DataLoader(
             self.dataset,
@@ -395,36 +396,30 @@ class RadiologyProcessor:
             )
         return features[:depth]
 
-    def _write_features(self, features, save_path, saveas, metadata, pid, sid, fmname, feature_dir):
-        """Write feature tensors and metadata to HDF5 or PyTorch."""
+    def _write_features(self, features, attributes, save_path, saveas, root_attributes):
+        """Write named feature assets and their attributes to HDF5 or PyTorch."""
         os.makedirs(os.path.dirname(save_path), exist_ok=True)
         if saveas == "h5":
             save_h5(
                 save_path=save_path,
-                assets={"features": features.detach().cpu().numpy(), "metadata": metadata},
-                attributes={
-                    "features": {
-                        "pid": pid,
-                        "series": sid,
-                        "savetodir": feature_dir,
-                        "encoder": fmname,
-                    }
-                },
+                assets=features,
+                attributes=attributes,
+                root_attributes=root_attributes,
                 mode="w",
             )
         elif saveas == "pt":
-            torch.save(features.detach().cpu(), save_path)
+            torch.save(features, save_path)
         else:
             raise ValueError(f"Invalid save format {saveas!r}; expected 'h5' or 'pt'.")
 
-    def _save_axial_features(self, features, depth, save_path, saveas, metadata, pid, sid, fmname, feature_dir):
+    def _save_axial_features(self, features, depth):
         features = self._axial_layout(features, depth)
-        self._write_features(features, save_path, saveas, metadata, pid, sid, fmname, feature_dir)
+        return features
 
-    def _save_volume_features(self, features, depth, save_path, saveas, metadata, pid, sid, fmname, feature_dir):
-        self._write_features(features, save_path, saveas, metadata, pid, sid, fmname, feature_dir)
+    def _save_volume_features(self, features, depth):
+        return features
 
-    def _run_kidney_extraction(
+    def _run_lateral_extraction(
         self,
         model,
         fmname,
@@ -458,12 +453,12 @@ class RadiologyProcessor:
                             continue
                         if volume.ndim not in (3, 4) or any(size == 0 for size in volume.shape[-3:]):
                             loop.set_postfix_str(
-                                f"Skipping invalid {side} kidney crop {tuple(volume.shape)} for {pid}"
+                                f"Skipping invalid {side} crop {tuple(volume.shape)} for {pid}"
                             )
                             continue
 
                         side_metadata = dict(metadata or {})
-                        side_metadata["kidney_side"] = side
+                        side_metadata["lateral_side"] = side
                         preprocessing = side_metadata.get(f"{side}_preprocessing") or {}
                         input_shape = preprocessing.get("input_shape_zyx")
                         depth = input_shape[0] if input_shape else volume.shape[-3]
@@ -481,7 +476,7 @@ class RadiologyProcessor:
                             self.capture_slice(volume, f"{pid}_{barcode}_{side}")
                         side_features[side] = output_features.detach().cpu().numpy()
                         feature_attrs[side] = {
-                            "kidney_side": side,
+                            "lateral_side": side,
                             "center_xyz": side_metadata.get(f"{side}_center_xyz"),
                             "volume_voxels": side_metadata.get(f"{side}_volume_voxels"),
                             "lesion_voxels": side_metadata.get(f"{side}_lesion_voxels"),
@@ -490,27 +485,21 @@ class RadiologyProcessor:
                     if not side_features:
                         continue
 
-                    os.makedirs(os.path.dirname(save_path), exist_ok=True)
-                    if saveas == "h5":
-                        save_h5(
-                            save_path=save_path,
-                            assets={"features": side_features},
-                            attributes={"features": feature_attrs},
-                            root_attributes={
-                                "pid": pid,
-                                "sid": sid,
-                                "barcode": barcode,
-                                "savetodir": feature_dir,
-                                "encoder": fmname,
-                                "mode": "axial" if save_strategy == "axial" else "volume",
-                            },
-                            mode="w",
-                        )
-                    elif saveas == "pt":
-                        torch.save({side: torch.as_tensor(value) for side, value in side_features.items()}, save_path)
-                    else:
-                        raise ValueError(f"Invalid save format {saveas!r}; expected 'h5' or 'pt'.")
-                    loop.set_postfix_str(f"Saved kidney features for {pid} series {sid}: {barcode}")
+                    self._write_features(
+                        features={"features": side_features, "metadata": metadata},
+                        attributes={"features": feature_attrs},
+                        save_path=save_path,
+                        saveas=saveas,
+                        root_attributes={
+                            "pid": pid,
+                            "sid": sid,
+                            "barcode": barcode,
+                            "savetodir": feature_dir,
+                            "encoder": fmname,
+                            "mode": "axial" if save_strategy == "axial" else "volume",
+                        },
+                    )
+                    loop.set_postfix_str(f"Saved lateral features for {pid} series {sid}: {barcode}")
 
     def _run_extraction(
         self,
@@ -535,8 +524,8 @@ class RadiologyProcessor:
             f"{'axial' if save_strategy == 'axial' else '3d'}_features_{fmname}",
         )
         os.makedirs(feature_dir, exist_ok=True)
-        if isinstance(self.dataset, KidneyFeatureDataset):
-            self._run_kidney_extraction(
+        if self._lateral_dataset:
+            self._run_lateral_extraction(
                 model,
                 fmname,
                 processor,
@@ -591,7 +580,19 @@ class RadiologyProcessor:
                         self.capture_slice(volume, f"{pid}_{barcode}")
 
                     saver = self._save_axial_features if save_strategy == "axial" else self._save_volume_features
-                    saver(features, depth, save_path, saveas, metadata, pid, sid, fmname, feature_dir)
+                    features = saver(features, depth)
+                    self._write_features(
+                        features={"features": features.detach().cpu().numpy(), "metadata": metadata},
+                        attributes={"features": {
+                            "pid": pid,
+                            "series": sid,
+                            "savetodir": feature_dir,
+                            "encoder": fmname,
+                        }},
+                        save_path=save_path,
+                        saveas=saveas,
+                        root_attributes={"pid": pid, "sid": sid, "savetodir": feature_dir, "encoder": fmname},
+                    )
                     loop.set_postfix_str(f"Features saved for {pid} series {sid}: {barcode}.")
 
         if broken_volumes:
