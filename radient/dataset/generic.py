@@ -49,6 +49,7 @@ class GenericRadiologyDataset(Dataset):
         modality_column: Optional[Union[str, int]] = None,
         sequence_column: Optional[Union[str, int]] = None,
         paired_image_path_column: Optional[Union[str, int]] = None,
+        root_dir: Optional[Union[str, Path]] = None,
         *args,
         **kwargs,
     ):
@@ -98,9 +99,11 @@ class GenericRadiologyDataset(Dataset):
                 "CT and segmentation path lists have different lengths"
             )
 
-        self.root_dir = Path(
-            os.path.commonpath([str(p) for p in self.paths])
-        )
+        # A caller may supply a stable dataset root so patient IDs do not change
+        # when the worklist contains only a subset of the full dataset.
+        if root_dir is None:
+            root_dir = os.path.commonpath([str(p) for p in self.paths])
+        self.root_dir = Path(root_dir).absolute()
 
     @staticmethod
     def _get_column(frame, column, default_index):
@@ -126,7 +129,7 @@ class GenericRadiologyDataset(Dataset):
     # ------------------------------------------------------------------
 
     def _load_sitk(self, path: Union[str, Path]) -> sitk.Image:
-        path = Path(path)
+        path = Path(path).absolute()
 
         if not path.exists():
             raise FileNotFoundError(f"File does not exist: {path}")

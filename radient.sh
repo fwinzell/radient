@@ -15,15 +15,13 @@
 PROJECT_USER="filip"
 PROJECT_ROOT="/data/pathology/projects/filip/code/"
 
-
 SCRIPT_PATH="$PROJECT_ROOT"/radient/feature_extraction.py
-IMG_DIR="/data/oncology/experiments/sarah_kidney_abnormality_segmentation/datasets/TCGA-KIRP/"
 COHORT="kirp"
 # Optional segmentations folder
 # If you do not want to use segmentations, remember to remove the --use_segmentations flag from the python call below
 SEGMENTATIONS="/data/oncology/experiments/sarah_kidney_abnormality_segmentation/datasets/TCGA-KIRC/onco_segmentations"
 
-WORKLIST_PATH="/data/pathology/projects/filip/cohorts/radient_worklists/tcga_kirc_with_segmentations.csv"
+WORKLIST_PATH="/data/pathology/projects/filip/cohorts/radient_worklists/tcga_${COHORT}_with_segmentations.csv"
 SAVE_DIR="/data/pathology/projects/filip/cohorts/tcga/features/radiology/radient/tcga_$COHORT"
 
 if [ ! -f "$WORKLIST_PATH" ]; then
@@ -75,7 +73,6 @@ fi
 # Currently supports: curia, tap-ct-2d, tap-ct-3d, merlin, nnfoundation-cnn, nnfoundation-vit and renalclip
 all_fms=(nnfoundation-vit renalclip curia-2 tap-ct-2d tap-ct-3d nnfoundation-cnn curia merlin)
 python3 "$SCRIPT_PATH" \
-    --img_dir "$IMG_DIR" \
     --use_segmentations \
     --segmentation_mode "external" \
     --save_dir "$SAVE_DIR" \

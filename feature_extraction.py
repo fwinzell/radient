@@ -51,6 +51,8 @@ def build_parser() -> argparse.ArgumentParser:
                         default="/data/pathology/projects/filip/TCGA-data/features/radiology/")
     parser.add_argument('--img_dir', type=str, help="Legacy image directory option; input paths are read from the worklist CSV",
                         default="/data/oncology/experiments/sarah_kidney_abnormality_segmentation/datasets/TCGA-KIRC/")
+    parser.add_argument('--root_dir', type=str, default=None,
+                        help="Stable root used to derive patient IDs; defaults to the worklist paths' common path.")
     parser.add_argument('--worklist_csv', type=str, help="CSV with one image path per row; with --use_segmentations, column 1 is the image path and column 2 is its matching segmentation path.",
                         default="/data/pathology/projects/filip/TCGA-data/radiology_features/csv_files/ct_worklist.csv")
     parser.add_argument('--use_segmentations', action='store_true', help="Use segmentation-aware preprocessing. The worklist must have volume paths in column 1 and matching segmentation paths in column 2.")
@@ -103,6 +105,8 @@ def main(config):
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
     dataset_config = load_dataset_config(config)
+    if config.root_dir is not None:
+        dataset_config["root_dir"] = config.root_dir
 
     processor = RadiologyProcessor(
         save_dir=config.save_dir,

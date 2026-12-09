@@ -1,3 +1,6 @@
+# These are the default settings used for feature extraction
+# For some models, they might be overruled by model specific pre-processing e.g. in merlin (see model_zoo/merlin)
+
 orientation: "LPS"
 crop_size_mm: [140.0, 140.0, 160.0]
 target_size: [32,128,128]

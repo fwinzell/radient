@@ -70,8 +70,8 @@ def main():
 
     Real example:
         python3 scripts/match_segmentations.py \
-            --worklist /data/pathology/projects/filip/cohorts/radient_worklists/tcga_kirc.csv \
-            --metadata /data/pa_cpgarchive/projects/multimodal_baseline/kidney/datasets/tcga_kirc/radiology/_supporting/metadata.csv \
+            --worklist /data/pathology/projects/filip/cohorts/radient_worklists/tcga_kich.csv \
+            --metadata /data/pa_cpgarchive/projects/multimodal_baseline/kidney/datasets/tcga_kich/radiology/_supporting/metadata.csv \
             --seg_dir /data/pa_cpgarchive/projects/multimodal_baseline/kidney/datasets/tcga_kirc/radiology/_supporting/onco_segmentations
     """
     parser = argparse.ArgumentParser(
