@@ -1,0 +1,7 @@
+# Radient dataset settings for prostate MRI (RUMC, .mha series; task prostate_rumc_bcr).
+# Meant for the nnFoundation models: their own preprocessing works on the full volume (crop the all-zero exterior,
+# z-score per volume, centre crop / pad to 192^3, no resampling), so no crop or windowing settings are needed here.
+dataset_type: volume          # one embedding per series (not the kidney left/right crops)
+modality: mri
+orientation: "RAS"
+fallback_mode: whole_volume   # no prostate segmentation: use the whole volume

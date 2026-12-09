@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Optional
+
 import torch
 from torch import nn
 
@@ -144,14 +146,23 @@ class nnFoundationCNN(nn.Module):
     The nnFoundation checkpoint is loaded into the complete ResEnc-L network,
     but this module keeps only its encoder so the segmentation decoder and its
     upsampled predictions are not part of the forward path.
+
+    ``pooling="mean"`` averages the map over its spatial axes, giving one
+    vector per volume ([B, 320]); the default returns the map [B, 320, d, h, w].
     """
 
-    def __init__(self, encoder: nn.Module):
+    def __init__(self, encoder: nn.Module, pooling: Optional[str] = None):
         super().__init__()
+        if pooling not in (None, "none", "mean"):
+            raise ValueError(f"nnFoundationCNN pooling must be 'mean' or 'none', got {pooling!r}")
         self.encoder = encoder
+        self.pooling = None if pooling == "none" else pooling
 
     def forward(self, x: torch.Tensor):
-        return self.encoder(x)[-1]
+        features = self.encoder(x)[-1]
+        if self.pooling == "mean":
+            features = features.mean(dim=tuple(range(2, features.ndim)))
+        return features
 
 
 class nnFoundationViT(nn.Module):
@@ -160,12 +171,18 @@ class nnFoundationViT(nn.Module):
     This follows the nnFoundation ViT loading example: run the Primus patch
     projection and EVA transformer directly, bypassing Primus' up-projection
     and segmentation decoder.
+
+    ``pooling="mean"`` averages the patch tokens, giving one vector per volume
+    ([B, 1056]); the default returns the tokens [B, n_tokens, 1056].
     """
 
-    def __init__(self, down_projection: nn.Module, eva: nn.Module):
+    def __init__(self, down_projection: nn.Module, eva: nn.Module, pooling: Optional[str] = None):
         super().__init__()
+        if pooling not in (None, "none", "mean"):
+            raise ValueError(f"nnFoundationViT pooling must be 'mean' or 'none', got {pooling!r}")
         self.down_projection = down_projection
         self.eva = eva
+        self.pooling = None if pooling == "none" else pooling
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         # Primus projection outputs (B, C, Z', Y', X'); flatten the spatial
@@ -177,6 +194,8 @@ class nnFoundationViT(nn.Module):
         # tensor-like embedding result as the model output.
         if isinstance(embeddings, (tuple, list)):
             embeddings = embeddings[0]
+        if self.pooling == "mean":
+            embeddings = embeddings.mean(dim=1)
         return embeddings
 
 
@@ -208,7 +227,8 @@ def load_nnfoundation_cnn(config=None, device=None):
 
     encoder = network.encoder
     encoder.return_skips = True
-    model = nnFoundationCNN(encoder).to(device or _default_device()).eval()
+    model = nnFoundationCNN(encoder, pooling=(config or {}).get("pooling"))
+    model = model.to(device or _default_device()).eval()
     return model, _select_preprocessor(config or {})
 
 
@@ -232,7 +252,7 @@ def load_nnfoundation_vit(config=None, device=None):
     checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
     network.load_state_dict(checkpoint["network_weights"], strict=False)
 
-    model = nnFoundationViT(network.down_projection, network.eva)
+    model = nnFoundationViT(network.down_projection, network.eva, pooling=(config or {}).get("pooling"))
     model = model.to(device or _default_device()).eval()
     return model, _select_preprocessor(config or {})
 

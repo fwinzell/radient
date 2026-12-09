@@ -201,8 +201,8 @@ Example:
     python3 create_worklist.py /data/pathology/projects/multimodal_baseline/kidney/datasets/TCGA-KIRC/radiology/TCGA-KIRC-mha \
           /data/pathology/projects/filip/cohorts/radient_worklists/tcga_kirc_updated.csv
 
-    python3 create_worklist.py /data/pa_cpgarchive/projects/multimodal_baseline/kidney/datasets/tcga_kirp/radiology/TCGA-KIRP-mha \
-            /data/pathology/projects/filip/cohorts/radient_worklists/tcga_kirp.csv
+    python3 create_worklist.py /data/pa_cpgarchive/projects/multimodal_baseline/kidney/datasets/tcga_kirc/radiology/TCGA-KIRC-mha \
+            /data/pathology/projects/filip/cohorts/radient_worklists/tcga_kirc.csv
     
 
 """

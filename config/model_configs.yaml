@@ -71,13 +71,16 @@ nnfoundation-cnn:
   extraction_strategy: volume
   save_strategy: volume
   model_input_strategy: volume
+  pooling: mean          # average the final feature map over space: one 320-d vector per volume (none = the map)
 
 nnfoundation-vit:
   extraction_strategy: volume
   save_strategy: volume
   model_input_strategy: volume
+  pooling: mean          # average the patch tokens: one 1056-d vector per volume (none = all tokens)
 
 nnfoundation:
   extraction_strategy: volume
   save_strategy: volume
   model_input_strategy: volume
+  pooling: mean          # same as nnfoundation-cnn

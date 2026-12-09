@@ -164,9 +164,14 @@ class GenericRadiologyDataset(Dataset):
         """
         img = self._load_sitk(path)
 
+        # Some converted volumes carry extra axes of size 1 (e.g. [x, y, z, 1]); drop them. A real 4D image
+        # (e.g. a DCE time series) still raises.
+        while img.GetDimension() > 3 and img.GetSize()[-1] == 1:
+            img = img[(slice(None),) * (img.GetDimension() - 1) + (0,)]
+
         if img.GetDimension() != 3:
             raise ValueError(
-                f"Expected 3D volume, got {img.GetDimension()}D: {path}"
+                f"Expected 3D volume, got {img.GetDimension()}D with size {img.GetSize()}: {path}"
             )
 
         img = sitk.DICOMOrient(
